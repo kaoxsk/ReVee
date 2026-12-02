@@ -511,7 +511,7 @@ if (q.length == 0) {
     [sheet addAction:[UIAlertAction actionWithTitle:@"Choose Cover from Files" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
         self->_choosingCover = YES;
         UTType *imageType = [UTType typeWithIdentifier:@"public.image"];
-        UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[imageType]];
+        UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[imageType] asCopy:YES];
         picker.delegate = self; picker.allowsMultipleSelection = NO;
         [self presentViewController:picker animated:YES completion:nil];
 #if !__has_feature(objc_arc)
@@ -747,7 +747,6 @@ if (q.length == 0) {
 
     [self savePersistentLibrary];
     [self reloadLibrary];
-    [self loadROMAtPath:destination displayName:displayName];
 }
 
 - (void)buildPlayerUI {
@@ -1028,7 +1027,7 @@ if (q.length == 0) {
 - (void)openROM {
     UTType *dataType = [UTType typeWithIdentifier:@"public.data"];
     UIDocumentPickerViewController *picker =
-        [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[dataType]];
+        [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[dataType] asCopy:YES];
 
     picker.delegate = self;
     picker.allowsMultipleSelection = NO;
@@ -1049,6 +1048,10 @@ if (q.length == 0) {
     }
 
     [self importROMURL:url];
+}
+
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
+    _choosingCover = NO;
 }
 
 - (void)loadROMAtPath:(NSString *)path displayName:(NSString *)displayName {
