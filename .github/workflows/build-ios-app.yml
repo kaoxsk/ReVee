@@ -37,6 +37,8 @@ jobs:
           cp -R "$app" Payload/ReVee.app
 
           app=Payload/ReVee.app
+          # Declare a modern launch screen so iOS uses native display dimensions.
+          /usr/libexec/PlistBuddy -c "Print :UILaunchScreen" "$app/Info.plist" >/dev/null 2>&1 || /usr/libexec/PlistBuddy -c "Add :UILaunchScreen dict" "$app/Info.plist"
           executable=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Info.plist")
           if codesign -d "$app/$executable" 2>/dev/null; then
             codesign --remove-signature "$app/$executable"
@@ -51,6 +53,7 @@ jobs:
           app="$verification_dir/Payload/ReVee.app"
           info="$app/Info.plist"
           plutil -lint "$info"
+          /usr/libexec/PlistBuddy -c "Print :UILaunchScreen" "$info"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$info")" = com.kaoxsk.veesem
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundlePackageType' "$info")" = APPL
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$info")" = iPhoneOS
