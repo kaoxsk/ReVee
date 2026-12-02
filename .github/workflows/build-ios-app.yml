@@ -1,0 +1,73 @@
+name: Build iOS App
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios-app:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure iOS app
+        run: |
+          cmake -S ios -B build-ios-app -G Xcode \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_SYSROOT=iphoneos \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
+            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO
+
+      - name: Build iOS app
+        run: |
+          cmake --build build-ios-app --target veesem_ios --config Release --parallel
+
+      - name: Package unsigned IPA
+        run: |
+          app=$(find build-ios-app -type d -name ReVee.app -print -quit)
+          test -n "$app"
+          mkdir Payload
+          cp -R "$app" Payload/ReVee.app
+
+          app=Payload/ReVee.app
+          executable=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Info.plist")
+          if codesign -d "$app/$executable" 2>/dev/null; then
+            codesign --remove-signature "$app/$executable"
+          fi
+          zip -qr ReVee.ipa Payload
+
+      - name: Verify unsigned device IPA
+        run: |
+          unzip -tq ReVee.ipa
+          verification_dir=$(mktemp -d)
+          unzip -q ReVee.ipa -d "$verification_dir"
+          app="$verification_dir/Payload/ReVee.app"
+          info="$app/Info.plist"
+          plutil -lint "$info"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$info")" = com.kaoxsk.veesem
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundlePackageType' "$info")" = APPL
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$info")" = iPhoneOS
+          executable=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$info")
+          test -x "$app/$executable"
+          test "$(xcrun lipo -archs "$app/$executable")" = arm64
+          xcrun vtool -show-build "$app/$executable" | grep -Eq '^[[:space:]]*platform[[:space:]]+IOS$'
+          test ! -e "$app/_CodeSignature"
+          test ! -e "$app/embedded.mobileprovision"
+          if codesign -d "$app/$executable" 2>/dev/null; then
+            echo "The IPA executable still carries a signature."
+            exit 1
+          fi
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ReVee-IPA
+          path: ReVee.ipa
+          if-no-files-found: error

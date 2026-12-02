@@ -1,0 +1,110 @@
+name: Build
+
+on: [push]
+
+env:
+  BUILD_TYPE: Release
+  LTO: True
+
+jobs:
+  build-ubuntu:
+    runs-on: ubuntu-24.04
+
+    steps:
+    - uses: actions/checkout@v6
+
+    - name: Install dependencies
+      run: |
+        sudo apt update -y -q
+        sudo apt-get install libsdl2-dev
+
+    - name: Configure CMake
+      run: cmake
+        -B build
+        -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}
+        -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=${{env.LTO}}
+
+    - name: Build
+      run: cmake --build build --config ${{env.BUILD_TYPE}} --parallel $(nproc)
+
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v6
+      with:
+        name: veesem-ubuntu
+        path: |
+          build/veesem
+
+  build-macos:
+    strategy:
+      matrix:
+        include:
+          - name: macos-intel
+            os: macos-15-intel
+          - name: macos-arm
+            os: macos-15
+
+    runs-on: ${{matrix.os}}
+
+    steps:
+    - uses: actions/checkout@v6
+
+    - name: Install dependencies
+      run: |
+        brew install sdl2
+
+    - name: Configure CMake
+      run: cmake
+        -B build
+        -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}
+        -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=${{env.LTO}}
+
+    - name: Build
+      run: cmake --build build --config ${{env.BUILD_TYPE}}
+
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v6
+      with:
+        name: veesem-${{matrix.name}}
+        path: |
+          build/veesem
+
+  build-windows:
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+    - uses: actions/checkout@v6
+
+    - uses: msys2/setup-msys2@v2
+      with:
+        msystem: UCRT64
+        install: make
+          mingw-w64-ucrt-x86_64-cmake
+          mingw-w64-ucrt-x86_64-gcc
+          mingw-w64-ucrt-x86_64-SDL2
+
+    - name: Configure CMake
+      run: cmake
+        -B build
+        -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}
+        -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=${{env.LTO}}
+        -G"Unix Makefiles"
+        -DCMAKE_EXE_LINKER_FLAGS="-static-libgcc -static-libstdc++ -static -s"
+
+    - name: Build
+      run: cmake --build build --config ${{env.BUILD_TYPE}} --parallel $(nproc)
+
+    - name: Collect artifacts
+      run: |
+        mkdir -p upload/
+        cp /ucrt64/bin/SDL2.dll upload/
+        cp build/veesem.exe upload/
+
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v6
+      with:
+        name: veesem-windows
+        path: |
+          upload

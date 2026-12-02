@@ -1,0 +1,40 @@
+name: Build iOS Core
+
+on:
+  push:
+    branches: [ master ]
+  workflow_dispatch:
+
+jobs:
+  build-ios-core:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Ninja
+        run: brew install ninja
+
+      - name: Configure CMake for iOS arm64
+        run: |
+          SDKROOT=$(xcrun --sdk iphoneos --show-sdk-path)
+          cmake -B build-ios -G Ninja \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_SYSROOT=$SDKROOT \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
+            -DVEESEM_CORE_ONLY=ON \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build veesem_core
+        run: cmake --build build-ios --target veesem_core --config Release
+
+      - name: Upload static library
+        uses: actions/upload-artifact@v4
+        with:
+          name: veesem-core-ios-arm64
+          path: build-ios/**/libveesem_core.a
+          if-no-files-found: error

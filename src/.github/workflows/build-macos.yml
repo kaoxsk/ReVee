@@ -1,0 +1,31 @@
+name: Build macOS
+
+on:
+  push:
+    branches: [ master ]
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repo (avec sous-modules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Installer les dépendances
+        run: brew install sdl2 ninja
+
+      - name: Configurer CMake
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compiler
+        run: cmake --build build
+
+      - name: Uploader le binaire compilé
+        uses: actions/upload-artifact@v4
+        with:
+          name: veesem-macos
+          path: build/veesem
